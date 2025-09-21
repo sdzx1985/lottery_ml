@@ -1,0 +1,11 @@
+powerball:
+  - { start: "2009-01-07", end: "2012-01-14", white_max: 59, bonus_max: 39 }
+  - { start: "2012-01-15", end: "2015-10-03", white_max: 59, bonus_max: 35 }
+  - { start: "2015-10-04", end: null,         white_max: 69, bonus_max: 26 }
+
+mega_millions:
+  - { start: "2002-05-17", end: "2005-06-21", white_max: 52, bonus_max: 52 }
+  - { start: "2005-06-22", end: "2013-10-18", white_max: 56, bonus_max: 46 }
+  - { start: "2013-10-22", end: "2017-10-27", white_max: 75, bonus_max: 15 }
+  - { start: "2017-10-31", end: null,         white_max: 70, bonus_max: 25 }
+

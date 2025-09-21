@@ -1,0 +1,2 @@
+# Mega Millions game module
+

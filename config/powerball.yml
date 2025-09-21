@@ -1,0 +1,28 @@
+game: powerball
+numbers_range: [1, 69]
+bonus_range: [1, 39]
+draw_columns:
+  - Draw Date
+  - Winning Numbers
+  - PB
+
+ml:
+  decay_alpha: 0.985            # 지수감쇠 계수(회차 단위)
+  recency_beta: 0.05            # recency 변환(1 - exp(-beta*gap))
+  weights:
+    w_freq: 0.50
+    w_decayed: 0.35
+    w_recency: 0.15
+
+ensemble:
+  alpha: 0.60                   # ensemble = alpha*ml_norm + (1-alpha)*sim_norm
+
+candidate:
+  top_white: 25                 # 상위 흰공 개수
+  top_bonus: 10                 # 상위 보너스공 개수
+  topN: 100                     # 최종 조합 상위 N
+
+simulate:
+  dev_samples: 2000000          # 개발 모드 표본 수
+  batch_size: 250000            # 벡터화 배치
+  seed: 42
