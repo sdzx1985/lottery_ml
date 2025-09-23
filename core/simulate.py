@@ -22,11 +22,15 @@ def simulate_number_hist(game_rules: List[Dict[str, Any]], config: Dict[str, Any
     # Get simulation parameters
     if mode == "dev":
         total_samples = config['simulate']['dev_samples']
-    else:
+    elif mode == "ops":
         total_samples = config['simulate']['ops_samples']
+    else:
+        raise ValueError(f"Unknown mode: {mode}. Must be 'dev' or 'ops'")
     
     batch_size = config['simulate']['batch_size']
     seed = config['simulate']['seed']
+    
+    print(f"  Running {mode.upper()} mode simulation with {total_samples:,} samples...")
     
     # Get current rule for number ranges
     # Use latest rule (assuming data is sorted by date desc)
@@ -66,8 +70,14 @@ def simulate_number_hist(game_rules: List[Dict[str, Any]], config: Dict[str, Any
         remaining_samples -= current_batch_size
         batch_num += 1
         
-        if batch_num % 10 == 0:  # Progress logging every 10 batches
-            print(f"[Simulate] Processed {batch_num} batches, {total_samples - remaining_samples}/{total_samples} samples")
+        # Progress logging
+        processed_samples = total_samples - remaining_samples
+        progress_percent = (processed_samples / total_samples) * 100
+        
+        if mode == "ops" and batch_num % 20 == 0:  # More frequent logging for ops mode
+            print(f"    Progress: {progress_percent:.1f}% ({processed_samples:,}/{total_samples:,} samples)")
+        elif mode == "dev" and batch_num % 10 == 0:  # Less frequent for dev mode
+            print(f"    Progress: {progress_percent:.1f}% ({processed_samples:,}/{total_samples:,} samples)")
     
     # Normalize histograms
     white_norm = _normalize_histogram(white_hist)
@@ -160,7 +170,7 @@ def _normalize_histogram(hist: Dict[int, int]) -> Dict[int, float]:
     return normalized
 
 
-def print_simulation_summary(sim_results: Dict[str, Any], game_name: str, config: Dict[str, Any]) -> None:
+def print_simulation_summary(sim_results: Dict[str, Any], game_name: str, config: Dict[str, Any], mode: str = "dev") -> None:
     """
     Print summary of simulation results for verification.
     
@@ -168,10 +178,16 @@ def print_simulation_summary(sim_results: Dict[str, Any], game_name: str, config
         sim_results: Simulation results from simulate_number_hist
         game_name: Game name for logging
         config: Configuration for total samples
+        mode: Simulation mode ("dev" or "ops")
     """
-    total_samples = config['simulate']['dev_samples']
+    if mode == "dev":
+        total_samples = config['simulate']['dev_samples']
+    elif mode == "ops":
+        total_samples = config['simulate']['ops_samples']
+    else:
+        total_samples = config['simulate']['dev_samples']  # fallback
     
-    print(f"[Simulate] {game_name.upper()} simulation summary:")
+    print(f"[Simulate] {game_name.upper()} simulation summary ({mode.upper()} mode):")
     
     for ball_type in ['white', 'bonus']:
         hist = sim_results[ball_type]

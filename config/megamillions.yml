@@ -21,8 +21,14 @@ candidate:
   top_white: 25                 # 상위 흰공 개수
   top_bonus: 10                 # 상위 보너스공 개수
   topN: 100                     # 최종 조합 상위 N
+  bonus_diversity:
+    enabled: true
+    top_k: 5
+    temperature: 5.0
+    bonus_weight: 0.3
 
 simulate:
   dev_samples: 2000000          # 개발 모드 표본 수
-  batch_size: 250000            # 벡터화 배치
+  ops_samples: 10000000          # 운영 모드 표본 수 (테스트용으로 줄임)
+  batch_size: 500000            # 벡터화 배치
   seed: 42

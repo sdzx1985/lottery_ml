@@ -13,23 +13,35 @@ sys.path.insert(0, str(project_root))
 
 from core.utils import load_rules, validate_draws
 from core.predict import run as predict_run
+from core.check import run as check_run
+from core.backtest import run_backtest
 import pandas as pd
 
 
 def main():
     """Main entry point with command line argument support"""
     if len(sys.argv) < 3:
-        print("Usage: python main.py <command> <game>")
-        print("Commands: predict, check")
+        print("Usage: python main.py <command> <game> [--mode <mode>]")
+        print("Commands: predict, check, backtest")
         print("Games: powerball, megamillions")
+        print("Modes: dev (default), ops")
         return False
     
     command = sys.argv[1].lower()
     game = sys.argv[2].lower()
     
-    if command not in ['predict', 'check']:
+    # Parse mode argument
+    mode = "dev"  # default
+    if len(sys.argv) >= 5 and sys.argv[3] == "--mode":
+        mode = sys.argv[4].lower()
+        if mode not in ['dev', 'ops']:
+            print(f"Unknown mode: {mode}")
+            print("Available modes: dev, ops")
+            return False
+    
+    if command not in ['predict', 'check', 'backtest']:
         print(f"Unknown command: {command}")
-        print("Available commands: predict, check")
+        print("Available commands: predict, check, backtest")
         return False
     
     if game not in ['powerball', 'megamillions']:
@@ -38,18 +50,40 @@ def main():
         return False
     
     if command == 'predict':
-        print(f"Running prediction pipeline for {game}")
+        print(f"Running prediction pipeline for {game} in {mode.upper()} mode")
         try:
-            predict_run(game)
+            predict_run(game, mode)
             return True
         except Exception as e:
             print(f"Prediction failed: {e}")
             return False
     
+    elif command == 'backtest':
+        print(f"Running backtest for {game} in {mode.upper()} mode")
+        if mode == "ops":
+            print("⚠️  Warning: OPS mode will take significantly longer!")
+            response = input("Continue? (y/N): ").strip().lower()
+            if response != 'y':
+                print("Backtest cancelled.")
+                return False
+        
+        try:
+            results = run_backtest(game, mode)
+            print(f"[Backtest] Completed successfully!")
+            print(f"[Backtest] Saved results to {results['save_path']}")
+            return True
+        except Exception as e:
+            print(f"Backtest failed: {e}")
+            return False
+
     elif command == 'check':
-        print(f"Running check pipeline for {game} (NO-OP)")
-        # TODO: Implement check functionality
-        return True
+        print(f"Running check pipeline for {game}")
+        try:
+            check_run(game)
+            return True
+        except Exception as e:
+            print(f"Check failed: {e}")
+            return False
 
 
 def validate_all():

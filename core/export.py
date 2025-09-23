@@ -60,7 +60,8 @@ def export_predictions(game_name: str, candidates: List[Dict[str, Any]],
         "seed": meta['seed'],
         "row_count": meta['row_count'],
         "total_candidates": len(candidates),
-        "config_file": meta['config_file']
+        "config_file": meta['config_file'],
+        "bonus_diversity": meta.get('bonus_diversity', {})
     }
     
     meta_file = run_dir / "run_meta.json"

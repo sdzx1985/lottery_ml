@@ -18,12 +18,13 @@ from .ensemble import ensemble_number_scores, generate_candidate_combos, print_e
 from .export import export_predictions, print_export_summary
 
 
-def run(game_name: str) -> None:
+def run(game_name: str, mode: str = "dev") -> None:
     """
     Main prediction pipeline for a given game.
     
     Args:
         game_name: Game name ('powerball' or 'megamillions')
+        mode: Simulation mode ('dev' or 'ops')
     """
     print(f"[Predict] Starting prediction pipeline for {game_name}")
     
@@ -61,8 +62,8 @@ def run(game_name: str) -> None:
     
     # Simulate
     print(f"[Predict] simulate ...")
-    sim_results = simulate_number_hist(game_rules, config, mode="dev")
-    print_simulation_summary(sim_results, game_name, config)
+    sim_results = simulate_number_hist(game_rules, config, mode=mode)
+    print_simulation_summary(sim_results, game_name, config, mode)
     print(f"[Predict] simulate ... OK")
     
     # Ensemble
@@ -97,7 +98,8 @@ def run(game_name: str) -> None:
         'upto_draw_id': upto_draw_id,
         'seed': seed,
         'row_count': len(df),
-        'config_file': config_path
+        'config_file': config_path,
+        'bonus_diversity': config.get('candidate', {}).get('bonus_diversity', {})
     }
     
     print_export_summary(game_name, candidates, meta)

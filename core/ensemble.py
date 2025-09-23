@@ -71,12 +71,35 @@ def generate_candidate_combos(ens_white: Dict[int, float], ens_bonus: Dict[int, 
     sorted_white = sorted(ens_white.items(), key=lambda x: x[1], reverse=True)
     top_white_numbers = [num for num, score in sorted_white[:top_white]]
     
-    # Select top bonus numbers
+    # Select top bonus numbers with diversity option
     sorted_bonus = sorted(ens_bonus.items(), key=lambda x: x[1], reverse=True)
-    top_bonus_numbers = [num for num, score in sorted_bonus[:top_bonus]]
+    
+    # Check if bonus diversity is enabled
+    diversity_config = config.get('candidate', {}).get('bonus_diversity', {})
+    if diversity_config.get('enabled', False):
+        top_k = diversity_config.get('top_k', 5)
+        temperature = diversity_config.get('temperature', 1.5)
+        bonus_weight = diversity_config.get('bonus_weight', 0.7)
+        
+        # Get top-k bonus candidates
+        top_bonus_candidates = sorted_bonus[:min(top_k, len(sorted_bonus))]
+        bonus_numbers = [num for num, score in top_bonus_candidates]
+        bonus_scores = [score for num, score in top_bonus_candidates]
+        
+        # Apply softmax normalization with temperature
+        bonus_weights = _softmax_with_temperature(bonus_scores, temperature)
+        
+        # Apply bonus weight to reduce bonus score influence
+        bonus_scores_weighted = [score * bonus_weight for score in bonus_scores]
+    else:
+        # Original behavior: use top bonus numbers
+        top_bonus_numbers = [num for num, score in sorted_bonus[:top_bonus]]
+        bonus_numbers = top_bonus_numbers
+        bonus_weights = None
+        bonus_scores_weighted = None
     
     # Safety check for combination explosion
-    max_combinations = len(list(itertools.combinations(range(top_white), 5))) * len(top_bonus_numbers)
+    max_combinations = len(list(itertools.combinations(range(top_white), 5))) * len(bonus_numbers)
     safety_threshold = 1000000  # 1M combinations
     
     if max_combinations > safety_threshold:
@@ -85,7 +108,7 @@ def generate_candidate_combos(ens_white: Dict[int, float], ens_bonus: Dict[int, 
         while max_combinations > safety_threshold and top_white > 10:
             top_white -= 1
             top_white_numbers = top_white_numbers[:top_white]
-            max_combinations = len(list(itertools.combinations(range(top_white), 5))) * len(top_bonus_numbers)
+            max_combinations = len(list(itertools.combinations(range(top_white), 5))) * len(bonus_numbers)
         print(f"[Ensemble] Reduced to top_white={top_white}, {max_combinations:,} combinations")
     
     # Generate all combinations
@@ -98,9 +121,16 @@ def generate_candidate_combos(ens_white: Dict[int, float], ens_bonus: Dict[int, 
         # Calculate white combination score (average of ensemble scores)
         white_score = np.mean([ens_white[num] for num in white_combo_sorted])
         
-        # For each bonus number
-        for bonus_num in top_bonus_numbers:
-            bonus_score = ens_bonus[bonus_num]
+        # For each bonus number (with diversity sampling if enabled)
+        if bonus_weights is not None:
+            # Weighted random sampling for bonus numbers
+            # Generate one combination per white combo with weighted bonus selection
+            bonus_idx = np.random.choice(len(bonus_numbers), p=bonus_weights)
+            bonus_num = bonus_numbers[bonus_idx]
+            
+            # Use weighted bonus score for total score calculation
+            bonus_score = bonus_scores_weighted[bonus_idx]
+            
             
             # Total combination score
             total_score = white_score + bonus_score
@@ -112,6 +142,21 @@ def generate_candidate_combos(ens_white: Dict[int, float], ens_bonus: Dict[int, 
                 'bonus_score': bonus_score,
                 'total_score': total_score
             })
+        else:
+            # Original behavior: use all bonus numbers
+            for bonus_num in bonus_numbers:
+                bonus_score = ens_bonus[bonus_num]
+                
+                # Total combination score
+                total_score = white_score + bonus_score
+                
+                combinations.append({
+                    'white_numbers': white_combo_sorted,
+                    'bonus_number': bonus_num,
+                    'white_score': white_score,
+                    'bonus_score': bonus_score,
+                    'total_score': total_score
+                })
     
     # Sort by total score descending and take top N
     combinations.sort(key=lambda x: x['total_score'], reverse=True)
@@ -176,3 +221,26 @@ def print_candidate_summary(candidates: List[Dict[str, Any]], game_name: str, to
     
     print(f"[Candidates] Generated {len(candidates)} total combinations")
     print()
+
+
+def _softmax_with_temperature(scores: List[float], temperature: float = 1.0) -> np.ndarray:
+    """
+    Apply softmax normalization with temperature scaling.
+    
+    Args:
+        scores: List of scores to normalize
+        temperature: Temperature parameter (higher = more uniform, lower = more peaked)
+        
+    Returns:
+        Normalized probability distribution
+    """
+    scores_array = np.array(scores)
+    
+    # Apply temperature scaling
+    scaled_scores = scores_array / temperature
+    
+    # Softmax normalization
+    exp_scores = np.exp(scaled_scores - np.max(scaled_scores))  # Subtract max for numerical stability
+    softmax_probs = exp_scores / np.sum(exp_scores)
+    
+    return softmax_probs
